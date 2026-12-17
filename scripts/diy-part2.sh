@@ -24,3 +24,13 @@ EOF
 else
     echo "提示: 未找到 package/base-files/files/etc/sysctl.d，跳过 BBR 默认值写入"
 fi
+
+# 修复编译失败: small feed 的 xray-core 26.11.9 的 go.mod 要求 go >= 1.27，
+# 而 ImmortalWrt 25.12 官方默认 Go 工具链仍为 1.26.12（会报 "go.mod requires go >= 1.27"）。
+# 官方 feeds/packages/lang/golang 已提供 golang1.27 主机工具链，按上游文档将 xray-core 显式指向它。
+if [ -f "feeds/small/xray-core/Makefile" ]; then
+    if grep -q '^PKG_BUILD_DEPENDS:=golang/host' "feeds/small/xray-core/Makefile"; then
+        sed -i 's#^PKG_BUILD_DEPENDS:=golang/host#PKG_BUILD_DEPENDS:=golang1.27/host#' "feeds/small/xray-core/Makefile"
+        echo "提示: xray-core 已改用 golang1.27 工具链编译（go.mod 要求 go >= 1.27）"
+    fi
+fi
