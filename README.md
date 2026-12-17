@@ -43,7 +43,7 @@
 
 两个工作流共享 `scripts/diy-part2.sh`（北大镜像源 + 默认 IP/主机名修改）；`diy-part1.sh` 与 `diy-part1-mesh.sh` 按各自所需最小软件源分别注入。
 
-> 说明：ImmortalWrt 25.12 的官方 luci / packages 源中已**不再提供** `luci-app-turboacc` 包，其能力已并入防火墙页面：流量卸载（`kmod-nft-offload`，firewall4 默认依赖、开箱即用）、全锥 NAT / NAT6（需选中 `kmod-nft-fullcone` 后页面才出现勾选项）、BBR 拥塞控制（`kmod-tcp-bbr`，需自行 sysctl 启用，页面无切换项）。Shortcut-FE / Fast Classifier 依赖 iptables 时代接口，fw4 下不再提供。
+> 说明：ImmortalWrt 25.12 的官方 luci / packages 源中已**不再提供** `luci-app-turboacc` 包，其能力已并入防火墙页面：流量卸载（`kmod-nft-offload`，firewall4 默认依赖、开箱即用）、全锥 NAT / NAT6（需选中 `kmod-nft-fullcone` 后页面才出现勾选项）、BBR 拥塞控制（`kmod-tcp-bbr`，该包自带 `/etc/sysctl.d/12-tcp-bbr.conf`，且 `diy-part2.sh` 会额外落一份 `/etc/sysctl.d/99-tcp-bbr.conf`，开机默认即为 bbr；页面无切换项）。Shortcut-FE / Fast Classifier 依赖 iptables 时代接口，fw4 下不再提供。
 
 ---
 

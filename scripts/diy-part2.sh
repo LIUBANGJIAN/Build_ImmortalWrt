@@ -12,3 +12,15 @@ else
     find package/ -name "config_generate" -exec sed -i 's/192.168.1.1/192.168.10.1/g' {} \;
     find package/ -name "config_generate" -exec sed -i 's/ImmortalWrt/MyRouter/g' {} \;
 fi
+
+# 开箱即用：默认启用 TCP BBR 拥塞控制（内核模块 tcp_bbr 由 kmod-tcp-bbr 提供）
+# 通过 base-files 落一份 /etc/sysctl.d 配置，开机由 /etc/init.d/sysctl 统一应用
+if [ -d "package/base-files/files/etc/sysctl.d" ]; then
+    cat > package/base-files/files/etc/sysctl.d/99-tcp-bbr.conf <<'EOF'
+# 默认使用 BBR 拥塞控制（需镜像内包含 kmod-tcp-bbr / tcp_bbr.ko）
+net.ipv4.tcp_congestion_control=bbr
+EOF
+    echo "提示: 已写入 /etc/sysctl.d/99-tcp-bbr.conf，默认拥塞控制为 bbr"
+else
+    echo "提示: 未找到 package/base-files/files/etc/sysctl.d，跳过 BBR 默认值写入"
+fi
