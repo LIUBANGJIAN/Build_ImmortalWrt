@@ -34,14 +34,31 @@
 
 ---
 
+## 🧩 两套编译产物（两个独立工作流）
+
+| 工作流 | 定位 | 配置文件 | 产物标识 |
+| :--- | :--- | :--- | :--- |
+| `build-openwrt.yml` | **全能版**：上述全部插件与工具 | `configs/x86_64.config` | Artifact `ImmortalWrt-x86_64-*`，Release `v25.12-Ultimate` |
+| `build-openwrt-mesh.yml` | **异地组网精简版**：仅保留 Netbird / WireGuard、`luci-app-ttyd`、`luci-app-taskplan`、`htop`、`iperf3`、`ethtool-full`、`open-vm-tools`（以及 25.12 的流量卸载能力 `kmod-nft-offload`，即原 Turbo ACC 在 25.12 中的等价形态） | `configs/x86_64-mesh.config` | Artifact `ImmortalWrt-Mesh-x86_64-*`，Release `v25.12-Mesh` |
+
+两个工作流共享 `scripts/diy-part2.sh`（北大镜像源 + 默认 IP/主机名修改）；`diy-part1.sh` 与 `diy-part1-mesh.sh` 按各自所需最小软件源分别注入。
+
+> 说明：ImmortalWrt 25.12 的官方 luci / packages 源中已**不再提供** `luci-app-turboacc` 包，Turbo ACC 的流量卸载等能力由防火墙页面直接提供，内核侧只需 `kmod-nft-offload`。如需独立的 Turbo ACC 设置页面，需额外引入第三方补丁脚本（参见 `mufeng05/turboacc`），当前精简版未启用。
+
+---
+
 ## 📂 项目目录结构说明
 
 ```text
 ├── .github/
 │   └── workflows/
-│       └── build-openwrt.yml      # 🤖 核心编译流水线 (支持定时、手动、多机型矩阵与时区校准)
+│       ├── build-openwrt.yml      # 🤖 全能版编译流水线 (支持定时、手动、多机型矩阵与时区校准)
+│       └── build-openwrt-mesh.yml # 🛰️ 异地组网精简版编译流水线
 ├── configs/
-│   └── x86_64.config              # ⚙️ x86_64 架构的基础配置与插件/驱动勾选清单
+│   ├── x86_64.config              # ⚙️ x86_64 全能版配置与插件/驱动勾选清单
+│   └── x86_64-mesh.config         # ⚙️ x86_64 异地组网精简版配置
 └── scripts/
-    ├── diy-part1.sh               # 🔌 第三方软件源（Feeds）集中注入脚本
+    ├── diy-part1.sh               # 🔌 全能版第三方软件源（Feeds）注入脚本
+    ├── diy-part1-mesh.sh          # 🔌 精简版最小软件源注入脚本（仅 taskplan）
     └── diy-part2.sh               # 🛠️ 系统底层修改脚本（国内镜像源加速、默认 IP 与时区调整）
+```

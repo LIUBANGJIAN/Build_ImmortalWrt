@@ -52,6 +52,7 @@ jobs:
         ./scripts/feeds install -a
 
     - name: 运行 diy-part2.sh 加载底层修改与北京大学镜像源
+      working-directory: ./openwrt
       run: |
         [ -e $GITHUB_WORKSPACE/scripts/diy-part2.sh ] && chmod +x $GITHUB_WORKSPACE/scripts/diy-part2.sh && $GITHUB_WORKSPACE/scripts/diy-part2.sh
 
@@ -84,11 +85,12 @@ jobs:
         mkdir -p packaging_files
         for file in *combined*efi*; do
           if [ -f "$file" ]; then
-            ext="${file##*.}"
-            cp "$file" "packaging_files/immortalwrt-25.12-${{ matrix.target }}-${{ env.BUILD_TIME }}.$ext"
+            # 保留 squashfs/ext4 等差异后缀，避免不同镜像重名互相覆盖
+            tail="${file#immortalwrt-*-x86-64-}"
+            cp "$file" "packaging_files/immortalwrt-25.12-${{ matrix.target }}-${{ env.BUILD_TIME }}-${tail}"
           fi
         done
-        echo "status=success" >> $GITHUB_ENV
+        echo "status=success" >> $GITHUB_OUTPUT
 
     - name: 1. 上传固件到 GitHub Actions Artifacts 产物
       uses: actions/upload-artifact@v4
