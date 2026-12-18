@@ -11,7 +11,9 @@ on:
 env:
   UPLOAD_FIRMWARE: true
   UPLOAD_RELEASE: true
-  TAG_NAME: "v25.12-Ultimate"
+  TAG_PREFIX: "v25.12-Ultimate"
+  RELEASE_TITLE: "ImmortalWrt 25.12 x86-64 · 全能版"
+  NOTES_FILE: "scripts/release-notes-ultimate.md"
   TZ: "Asia/Shanghai"
 
 jobs:
@@ -44,6 +46,28 @@ jobs:
     - name: 克隆 ImmortalWrt 25.12 稳定版源码
       run: |
         git clone -b openwrt-25.12 https://github.com/immortalwrt/immortalwrt.git openwrt
+
+    - name: 解析内核版本
+      run: |
+        PATCHDIR="openwrt/target/linux"
+        PATCHVER="$(sed -n 's/^KERNEL_PATCHVER:=//p' "$PATCHDIR/x86/Makefile" | head -n1 | tr -d '[:space:]')"
+        if [ -z "$PATCHVER" ]; then
+          echo "::error::无法从 $PATCHDIR/x86/Makefile 读取 KERNEL_PATCHVER"
+          exit 1
+        fi
+        KFILE="$PATCHDIR/generic/kernel-${PATCHVER}"
+        if [ ! -f "$KFILE" ]; then
+          echo "::error::找不到内核版本文件: $KFILE"
+          exit 1
+        fi
+        SUBVER="$(sed -n "s/^LINUX_VERSION-${PATCHVER} *= *//p" "$KFILE" | head -n1 | tr -d '[:space:]')"
+        if [ -z "$SUBVER" ]; then
+          echo "::error::无法从 $KFILE 解析 LINUX_VERSION-${PATCHVER}"
+          exit 1
+        fi
+        KERNEL_VERSION="${PATCHVER}${SUBVER}"
+        echo "KERNEL_VERSION=${KERNEL_VERSION}" >> "$GITHUB_ENV"
+        echo "内核版本: ${KERNEL_VERSION}"
 
     - name: 运行 diy-part1.sh 注入第三方软件源 (Feeds)
       working-directory: ./openwrt
@@ -78,39 +102,61 @@ jobs:
       run: |
         make -j$(nproc) || make -j1 V=s
 
-    - name: 重命名固件文件（自动带上北京时间戳）
+    - name: 整理固件与软件包（文件名带内核版本 + 北京时间戳）
       id: organize
       if: success()
       run: |
         cd openwrt/bin/targets/*/*
-        mkdir -p packaging_files
-        for file in *combined*efi*; do
-          if [ -f "$file" ]; then
-            # 保留 squashfs/ext4 等差异后缀，避免不同镜像重名互相覆盖
-            tail="${file#immortalwrt-*-x86-64-}"
-            cp "$file" "packaging_files/immortalwrt-25.12-${{ matrix.target }}-${{ env.BUILD_TIME }}-${tail}"
+        BIN_DIR="$(cd ../../.. && pwd)"
+        TARGET_PKG_DIR="$PWD/packages"
+        KV="${KERNEL_VERSION}"
+        # 用实际编出的 kernel_*.ipk 交叉核对内核版本，解析值有偏差时以真实产物为准
+        KIPK="$(ls packages/kernel_*.ipk 2>/dev/null | head -n 1 || true)"
+        if [ -n "$KIPK" ]; then
+          KV_IPK="$(basename "$KIPK")"
+          KV_IPK="${KV_IPK#kernel_}"
+          KV_IPK="${KV_IPK%%[~-]*}"
+          if [ -n "$KV_IPK" ] && [ "$KV_IPK" != "$KV" ]; then
+            echo "::warning::内核版本解析值 ${KV} 与 kernel ipk 文件名 ${KV_IPK} 不一致，改用 ${KV_IPK}"
+            KV="$KV_IPK"
+            echo "KERNEL_VERSION=${KV}" >> "$GITHUB_ENV"
           fi
+        else
+          echo "::warning::未找到 packages/kernel_*.ipk，跳过内核版本交叉核对"
+        fi
+
+        mkdir -p packaging_files
+        # 镜像：传统 BIOS + UEFI、squashfs + ext4 全部重命名
+        for file in *combined*.img.gz; do
+          [ -f "$file" ] || continue
+          # 保留 squashfs/ext4、传统 BIOS/UEFI 等差异后缀，避免不同镜像重名互相覆盖
+          tail="${file#immortalwrt-x86-64-}"
+          cp "$file" "packaging_files/immortalwrt-25.12-${{ matrix.target }}-${KV}-${{ env.BUILD_TIME }}-${tail}"
         done
-        echo "status=success" >> $GITHUB_OUTPUT
+        ls -lh packaging_files
+
+        # 软件包：feeds 产物与 target 自带内核/kmod 合并打成一个压缩包
+        STAGE="$PWD/.pkgstage"
+        rm -rf "$STAGE"
+        mkdir -p "$STAGE/packages/target-x86_64"
+        [ -d "$BIN_DIR/packages/x86_64" ] && cp -a "$BIN_DIR/packages/x86_64/." "$STAGE/packages/x86_64/"
+        [ -d "$TARGET_PKG_DIR" ] && cp -a "$TARGET_PKG_DIR/." "$STAGE/packages/target-x86_64/"
+        tar -C "$STAGE" -I 'xz -T0 -6' -cf "packaging_files/packages-${KV}-x86_64.tar.xz" packages
+        rm -rf "$STAGE"
+
+        echo "status=success" >> "$GITHUB_OUTPUT"
 
     - name: 1. 上传固件到 GitHub Actions Artifacts 产物
       uses: actions/upload-artifact@v4
       if: env.UPLOAD_FIRMWARE == 'true' && steps.organize.outputs.status == 'success'
       with:
-        name: ImmortalWrt-${{ matrix.target }}-${{ env.BUILD_TIME }}
-        path: openwrt/bin/targets/*/*/*packaging_files*/*
+        name: ImmortalWrt-Ultimate-${{ matrix.target }}-${{ env.BUILD_TIME }}
+        path: openwrt/bin/targets/*/*/*packaging_files*/*.img.gz
 
-    - name: 2. 自动发布固件到 GitHub Releases 页面
-      uses: softprops/action-gh-release@v2
+    - name: 2. 发布到 GitHub Release（每次独立 Tag，保留最近 3 天）
       if: env.UPLOAD_RELEASE == 'true' && steps.organize.outputs.status == 'success'
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        tag_name: ${{ env.TAG_NAME }}
-        name: "ImmortalWrt 25.12 稳定版 [${{ env.BUILD_TIME }}]"
-        files: openwrt/bin/targets/*/*/*packaging_files*/*
-        body: |
-          ## 🚀 固件更新说明
-          - **编译时间（北京时间）**: ${{ env.BUILD_TIME }}
-          - **目标架构**: x86_64
-          - **状态**: 编译成功，开箱即用！
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        export ASSET_DIR="$(ls -d openwrt/bin/targets/*/*/packaging_files | head -n 1)"
+        bash "$GITHUB_WORKSPACE/scripts/publish-release.sh"

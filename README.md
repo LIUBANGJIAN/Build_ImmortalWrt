@@ -12,8 +12,9 @@
   - **物理机**：完美支持常见软路由、工控机、台式机物理网卡。
   - **主流虚拟机**：原生内置 **VMware**（`open-vm-tools` + `vmxnet3`）、**PVE / KVM**（`VirtIO` 半虚拟化网卡/磁盘）及 **Hyper-V** 全套驱动。
 - **极速国内加速**：底层自动对接**北京大学开源镜像站**，彻底告别海外服务器下载慢、编译超时的问题。
-- **智能时间戳命名**：每次编译出的固件自动附加北京时间戳（如 `20260606-1430`），清晰可辨，永不覆盖。
-- **双重产物分发**：支持同时上传至 **GitHub Actions Artifacts** 产物库以及自动发布到 **GitHub Releases** 页面。
+- **智能时间戳命名**：每次编译出的固件自动附带内核版本与北京时间戳（如 `immortalwrt-25.12-x86_64-6.12.121-20261218-0515-generic-squashfs-combined-efi.img.gz`），清晰可辨，永不覆盖。
+- **双重产物分发**：支持同时上传至 **GitHub Actions Artifacts** 产物库以及自动发布到 **GitHub Releases** 页面；Release 每次编译独立建 Tag（`v25.12-Ultimate-<日期-时间>` / `v25.12-Mesh-<日期-时间>`），只保留最近 3 个且不超过 3 天，自动清理更早的 Release 与 Tag。
+- **完整镜像 + 软件源**：每次发布包含传统 BIOS / UEFI 的 squashfs / ext4 四个镜像，以及单独打包的软件包合集 `packages-<内核>-x86_64.tar.xz`；说明中同时提供 GitHub 直链与 `https://gh-proxy.com/` 加速链接。
 
 ---
 
@@ -38,10 +39,10 @@
 
 | 工作流 | 定位 | 配置文件 | 产物标识 |
 | :--- | :--- | :--- | :--- |
-| `build-openwrt.yml` | **全能版**：上述全部插件与工具 | `configs/x86_64.config` | Artifact `ImmortalWrt-x86_64-*`，Release `v25.12-Ultimate` |
-| `build-openwrt-mesh.yml` | **异地组网精简版**：仅保留 Netbird / WireGuard、`luci-app-ttyd`、`luci-app-taskplan`、`htop`、`iperf3`、`ethtool-full`、`open-vm-tools`，外加网络加速内核依赖 `kmod-nft-offload`、`kmod-nft-fullcone`（全锥 NAT）、`kmod-tcp-bbr`（BBR） | `configs/x86_64-mesh.config` | Artifact `ImmortalWrt-Mesh-x86_64-*`，Release `v25.12-Mesh` |
+| `build-openwrt.yml` | **全能版**：上述全部插件与工具 | `configs/x86_64.config` | Artifact `ImmortalWrt-Ultimate-x86_64-*`，Release Tag `v25.12-Ultimate-<日期-时间>` |
+| `build-openwrt-mesh.yml` | **异地组网精简版**：仅保留 Netbird / WireGuard、`luci-app-ttyd`、`luci-app-taskplan`、`htop`、`iperf3`、`ethtool-full`、`open-vm-tools`，外加网络加速内核依赖 `kmod-nft-offload`、`kmod-nft-fullcone`（全锥 NAT）、`kmod-tcp-bbr`（BBR） | `configs/x86_64-mesh.config` | Artifact `ImmortalWrt-Mesh-x86_64-*`，Release Tag `v25.12-Mesh-<日期-时间>` |
 
-两个工作流共享 `scripts/diy-part2.sh`（北大镜像源 + 默认 IP/主机名修改）；`diy-part1.sh` 与 `diy-part1-mesh.sh` 按各自所需最小软件源分别注入。
+两个工作流共享 `scripts/diy-part2.sh`（北大镜像源 + 默认 IP/主机名修改）与 `scripts/publish-release.sh`（生成说明、发布 Release、清理过期 Release）；`diy-part1.sh` 与 `diy-part1-mesh.sh` 按各自所需最小软件源分别注入；发布说明模板分别为 `scripts/release-notes-ultimate.md`、`scripts/release-notes-mesh.md`。
 
 > 说明：ImmortalWrt 25.12 的官方 luci / packages 源中已**不再提供** `luci-app-turboacc` 包，其能力已并入防火墙页面：流量卸载（`kmod-nft-offload`，firewall4 默认依赖、开箱即用）、全锥 NAT / NAT6（需选中 `kmod-nft-fullcone` 后页面才出现勾选项）、BBR 拥塞控制（`kmod-tcp-bbr`，该包自带 `/etc/sysctl.d/12-tcp-bbr.conf`，且 `diy-part2.sh` 会额外落一份 `/etc/sysctl.d/99-tcp-bbr.conf`，开机默认即为 bbr；页面无切换项）。Shortcut-FE / Fast Classifier 依赖 iptables 时代接口，fw4 下不再提供。
 
@@ -60,5 +61,8 @@
 └── scripts/
     ├── diy-part1.sh               # 🔌 全能版第三方软件源（Feeds）注入脚本
     ├── diy-part1-mesh.sh          # 🔌 精简版最小软件源注入脚本（仅 taskplan）
-    └── diy-part2.sh               # 🛠️ 系统底层修改脚本（国内镜像源加速、默认 IP 与时区调整）
+    ├── diy-part2.sh               # 🛠️ 系统底层修改脚本（国内镜像源加速、默认 IP 与时区调整）
+    ├── publish-release.sh         # 📤 生成 Release 说明（直链/gh-proxy 加速表）、发布并清理过期 Release
+    ├── release-notes-ultimate.md  # 📝 全能版发布说明模板
+    └── release-notes-mesh.md      # 📝 异地组网版发布说明模板
 ```
