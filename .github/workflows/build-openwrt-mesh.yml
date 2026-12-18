@@ -9,7 +9,8 @@ on:
       - 'scripts/diy-part1-mesh.sh'
       - 'scripts/diy-part2.sh'
   schedule:
-    - cron: '0 0 * * 4'
+    # 北京时间每天 07:00（UTC 前一日 23:00）
+    - cron: '0 23 * * *'
   workflow_dispatch:
 
 env:
