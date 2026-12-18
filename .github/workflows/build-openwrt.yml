@@ -4,8 +4,8 @@ on:
   push:
     branches: [ master, main ]
   schedule:
-    # 北京时间每天 07:00（UTC 前一日 23:00）
-    - cron: '0 23 * * *'
+    # 北京时间每天 05:15（UTC 前一日 21:15），错开整点高峰
+    - cron: '15 21 * * *'
   workflow_dispatch:
 
 env:
