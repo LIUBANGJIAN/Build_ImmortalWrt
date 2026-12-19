@@ -4,8 +4,8 @@ on:
   push:
     branches: [ master, main ]
   schedule:
-    # 北京时间每天 05:15（UTC 前一日 21:15），错开整点高峰
-    - cron: '15 21 * * *'
+    # 北京时间每天 04:44（UTC 前一日 20:44），避开整点高负载排队
+    - cron: '44 20 * * *'
   workflow_dispatch:
 
 env:
@@ -45,7 +45,17 @@ jobs:
 
     - name: 克隆 ImmortalWrt 25.12 稳定版源码
       run: |
-        git clone -b openwrt-25.12 https://github.com/immortalwrt/immortalwrt.git openwrt
+        # GitHub 克隆偶发超时，失败自动重试 3 次
+        for attempt in 1 2 3; do
+          echo "==> 克隆 ImmortalWrt 源码（第 ${attempt}/3 次）"
+          rm -rf openwrt
+          if git clone -b openwrt-25.12 https://github.com/immortalwrt/immortalwrt.git openwrt; then
+            exit 0
+          fi
+          if [ "$attempt" -lt 3 ]; then sleep 10; fi
+        done
+        echo "::error::ImmortalWrt 源码克隆失败（已重试 3 次）"
+        exit 1
 
     - name: 解析内核版本
       run: |
@@ -73,7 +83,44 @@ jobs:
       working-directory: ./openwrt
       run: |
         [ -e $GITHUB_WORKSPACE/scripts/diy-part1.sh ] && chmod +x $GITHUB_WORKSPACE/scripts/diy-part1.sh && $GITHUB_WORKSPACE/scripts/diy-part1.sh
-        ./scripts/feeds update -a 
+
+        # 缩短短时断流的等待时间：低速 60 秒即判失败，交给下面的重试处理
+        git config --global http.lowSpeedLimit 1000
+        git config --global http.lowSpeedTime 60
+
+        # scripts/feeds update -a 对单个 feed 克隆失败只打印 "failed." 就继续，
+        # 并最终退出 0，后续 feeds install 在残缺 feeds 上运行会报大面积
+        # "please fix feeds/.../Makefile"。这里显式校验每个 feed 是否克隆完整并重试。
+        feeds_list() { awk '$1 ~ /^src-git/ {print $2}' feeds.conf.default; }
+        feeds_incomplete() {
+          local feed
+          for feed in $(feeds_list); do
+            if [ ! -d "feeds/$feed" ] || ! git -C "feeds/$feed" rev-parse --verify -q HEAD >/dev/null 2>&1; then
+              echo "feed 未完整克隆: $feed"
+              return 0
+            fi
+          done
+          return 1
+        }
+
+        feeds_ok=0
+        for attempt in 1 2 3; do
+          echo "==> feeds update 第 ${attempt}/3 次"
+          if ./scripts/feeds update -a && ! feeds_incomplete; then
+            feeds_ok=1
+            break
+          fi
+          for feed in $(feeds_list); do
+            if [ -d "feeds/$feed" ] && ! git -C "feeds/$feed" rev-parse --verify -q HEAD >/dev/null 2>&1; then
+              rm -rf "feeds/$feed"
+            fi
+          done
+          if [ "$attempt" -lt 3 ]; then sleep 15; fi
+        done
+        if [ "$feeds_ok" -ne 1 ]; then
+          echo "::error::feeds 更新失败：3 次重试后仍有 feed 未完整克隆"
+          exit 1
+        fi
         ./scripts/feeds install -a
 
     - name: 运行 diy-part2.sh 加载底层修改与北京大学镜像源
