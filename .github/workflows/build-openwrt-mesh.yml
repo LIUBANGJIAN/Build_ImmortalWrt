@@ -19,7 +19,7 @@ env:
   UPLOAD_FIRMWARE: true
   UPLOAD_RELEASE: true
   TAG_PREFIX: "v25.12-Mesh"
-  RELEASE_TITLE: "ImmortalWrt 25.12 x86-64 · 异地组网精简版"
+  RELEASE_TITLE: "ImmortalWrt @IMMORTALWRT_VERSION@ x86-64 · 异地组网精简版"
   NOTES_FILE: "scripts/release-notes-mesh.md"
   TZ: "Asia/Shanghai"
 
@@ -63,6 +63,32 @@ jobs:
         done
         echo "::error::ImmortalWrt 源码克隆失败（已重试 3 次）"
         exit 1
+
+    - name: 解析 ImmortalWrt 版本号
+      run: |
+        cd openwrt
+        # 分支内 include/version.mk 默认是 25.12-SNAPSHOT，精确版本号要从祖先 tag 推导；
+        # 取最近的正式版 tag（如 v25.12.2），用 --exclude 排除 v25.12.0-rc1 这类预发布 tag
+        TAG="$(git describe --tags --abbrev=0 --match 'v25.12.*' --exclude 'v25.12.*-*' 2>/dev/null || true)"
+        if [ -z "$TAG" ]; then
+          git fetch --tags --quiet origin 'refs/tags/v25.12.*:refs/tags/v25.12.*' 2>/dev/null || true
+          TAG="$(git describe --tags --abbrev=0 --match 'v25.12.*' --exclude 'v25.12.*-*' 2>/dev/null || true)"
+        fi
+        COMMIT="$(git rev-parse --short HEAD)"
+        if [[ "$TAG" =~ ^v(25\.12\.[0-9]+)$ ]]; then
+          IMMORTALWRT_VERSION="${BASH_REMATCH[1]}"
+          IMMORTALWRT_AHEAD="$(git rev-list --count "${TAG}..HEAD")"
+        else
+          echo "::warning::未找到 v25.12.* 正式版 tag，退化为 25.12-SNAPSHOT"
+          IMMORTALWRT_VERSION="25.12-SNAPSHOT"
+          IMMORTALWRT_AHEAD="0"
+        fi
+        {
+          echo "IMMORTALWRT_VERSION=${IMMORTALWRT_VERSION}"
+          echo "IMMORTALWRT_AHEAD=${IMMORTALWRT_AHEAD}"
+          echo "IMMORTALWRT_COMMIT=${COMMIT}"
+        } >> "$GITHUB_ENV"
+        echo "ImmortalWrt 版本: ${IMMORTALWRT_VERSION}（基于 ${TAG:-无 tag}，领先 ${IMMORTALWRT_AHEAD} 个提交，源码 ${COMMIT}）"
 
     - name: 解析内核版本
       run: |

@@ -1,4 +1,5 @@
 - **用途**: 异地组网精简版 —— 只保留 Netbird / WireGuard 组网与运维诊断所需组件
+- **ImmortalWrt 版本**: @IMMORTALWRT_VERSION@（上游基线 @IMMORTALWRT_SOURCE@；分支 openwrt-25.12）
 - **组网**: `netbird`、`wireguard-tools`、`luci-proto-wireguard`
 - **运维 / 诊断**: `luci-app-ttyd`、`luci-app-taskplan`、`htop`、`iperf3`、`ethtool-full`、`open-vm-tools`
 - **网络加速**: `kmod-nft-offload`（软件流量卸载，LuCI 防火墙页）、`kmod-nft-fullcone`（全锥 NAT）、`kmod-tcp-bbr`（BBR 拥塞控制，已默认启用）

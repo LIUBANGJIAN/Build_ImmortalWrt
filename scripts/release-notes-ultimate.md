@@ -1,4 +1,5 @@
-- **定位**: 全能版 —— ImmortalWrt 25.12 x86_64，集成常用插件与全套物理机 / 虚拟化驱动（物理机、VMware、PVE/KVM、Hyper-V）
+- **定位**: 全能版 —— ImmortalWrt @IMMORTALWRT_VERSION@ x86_64，集成常用插件与全套物理机 / 虚拟化驱动（物理机、VMware、PVE/KVM、Hyper-V）
+- **ImmortalWrt 版本**: @IMMORTALWRT_VERSION@（上游基线 @IMMORTALWRT_SOURCE@；分支 openwrt-25.12）
 - **代理 / 组网**: `luci-app-passwall`（`xray-core` 等核心由 `kenzok8/small` 提供）、`luci-app-wireguard`、`wireguard-tools`、`netbird`、`luci-app-socat`
 - **应用 / 服务**: `luci-app-openlist2`、`luci-app-lucky`、`luci-app-rtp2httpd`、`luci-app-frps`、`luci-app-fileassistant`、`luci-app-taskplan`
 - **终端 / 诊断**: `luci-app-ttyd`、`luci-app-netdata`、`htop`、`iftop`、`iperf3`、`tcpdump`、`ethtool-full`、`pciutils`、`usbutils`、`nano`、`sudo`、`open-vm-tools`

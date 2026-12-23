@@ -13,6 +13,7 @@
   - **主流虚拟机**：原生内置 **VMware**（`open-vm-tools` + `vmxnet3`）、**PVE / KVM**（`VirtIO` 半虚拟化网卡/磁盘）及 **Hyper-V** 全套驱动。
 - **极速国内加速**：底层自动对接**北京大学开源镜像站**，彻底告别海外服务器下载慢、编译超时的问题。
 - **智能时间戳命名**：每次编译出的固件自动附带内核版本与北京时间戳（如 `immortalwrt-25.12-x86_64-6.12.121-20261219-0444-generic-squashfs-combined-efi.img.gz`），清晰可辨，永不覆盖。
+- **Release 精确版本号**：每次构建时从 `openwrt-25.12` 分支祖先 tag 自动解析上游最近正式版（如 `25.12.2`，自动排除 `rc`），Release 标题显示为 `ImmortalWrt 25.12.2 x86-64 · 全能版（内核 6.12.121）`，正文同时标注源码领先提交数与短哈希。
 - **双重产物分发**：支持同时上传至 **GitHub Actions Artifacts** 产物库以及自动发布到 **GitHub Releases** 页面；Release 每次编译独立建 Tag（`v25.12-Ultimate-<日期-时间>` / `v25.12-Mesh-<日期-时间>`），只保留最近 3 个且不超过 3 天，自动清理更早的 Release 与 Tag。
 - **完整镜像 + 软件源**：每次发布包含传统 BIOS / UEFI 的 squashfs / ext4 四个镜像，以及单独打包的软件包合集 `packages-<内核>-x86_64.tar.xz`；说明中同时提供 GitHub 直链与 `https://gh-proxy.com/` 加速链接。
 

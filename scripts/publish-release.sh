@@ -4,12 +4,14 @@
 #   GITHUB_REPOSITORY / GITHUB_SHA / GITHUB_RUN_ID（Actions 内置）
 #   GH_TOKEN（gh CLI 凭据）
 #   TAG_PREFIX     例如 v25.12-Ultimate（每次构建 tag = TAG_PREFIX-YYYYMMDD-HHMM）
-#   RELEASE_TITLE  例如 "ImmortalWrt 25.12 x86-64 · 全能版"（标题会追加「（内核 x.y.z）」）
-#   NOTES_FILE     说明模板（支持 @KERNEL_VERSION@ / @BUILD_TIME@ / @ARTIFACTS_URL@ 占位符）
+#   RELEASE_TITLE  例如 "ImmortalWrt @IMMORTALWRT_VERSION@ x86-64 · 全能版"（标题会替换版本占位符并追加「（内核 x.y.z）」）
+#   NOTES_FILE     说明模板（支持 @IMMORTALWRT_VERSION@ / @IMMORTALWRT_SOURCE@ / @KERNEL_VERSION@ / @BUILD_TIME@ / @ARTIFACTS_URL@ 占位符）
 #   ASSET_DIR      待发布产物所在目录（打包好的镜像与 packages tar.xz）
 #   KERNEL_VERSION 内核完整版本，如 6.12.121
 #   BUILD_TIME     北京时间戳 YYYYMMDD-HHMM
-# 可选：KEEP_COUNT（默认 3）、KEEP_DAYS（默认 3）、GEN_PROXY（默认 https://gh-proxy.com/）
+#   IMMORTALWRT_VERSION 上游最近正式版版本号，如 25.12.2（未设置时退回 25.12）
+# 可选：IMMORTALWRT_AHEAD（相对该 tag 领先的提交数，默认 0）、IMMORTALWRT_COMMIT（源码短哈希）、
+#       KEEP_COUNT（默认 3）、KEEP_DAYS（默认 3）、GEN_PROXY（默认 https://gh-proxy.com/）
 set -euo pipefail
 
 : "${GITHUB_REPOSITORY:?}" "${TAG_PREFIX:?}" "${BUILD_TIME:?}" "${KERNEL_VERSION:?}"
@@ -21,6 +23,21 @@ GEN_PROXY="${GEN_PROXY:-https://gh-proxy.com/}"
 GEN_PROXY="${GEN_PROXY%/}/"
 RELEASE_TAG="${TAG_PREFIX}-${BUILD_TIME}"
 GITHUB_SHA="${GITHUB_SHA:-$(git rev-parse HEAD)}"
+
+# ImmortalWrt 上游版本（由工作流从 openwrt-25.12 分支祖先 tag 解析）
+IMMORTALWRT_VERSION="${IMMORTALWRT_VERSION:-25.12}"
+IMMORTALWRT_AHEAD="${IMMORTALWRT_AHEAD:-0}"
+IMMORTALWRT_COMMIT="${IMMORTALWRT_COMMIT:-${GITHUB_SHA:0:7}}"
+if ! [[ "$IMMORTALWRT_AHEAD" =~ ^[0-9]+$ ]]; then
+  echo "::warning::IMMORTALWRT_AHEAD 非数字（${IMMORTALWRT_AHEAD}），按 0 处理"
+  IMMORTALWRT_AHEAD=0
+fi
+if [ "$IMMORTALWRT_AHEAD" -gt 0 ]; then
+  IMMORTALWRT_SOURCE="v${IMMORTALWRT_VERSION}，领先 ${IMMORTALWRT_AHEAD} 个提交，源码 ${IMMORTALWRT_COMMIT}"
+else
+  IMMORTALWRT_SOURCE="v${IMMORTALWRT_VERSION}，源码 ${IMMORTALWRT_COMMIT}"
+fi
+RELEASE_TITLE="${RELEASE_TITLE//@IMMORTALWRT_VERSION@/$IMMORTALWRT_VERSION}"
 ARTIFACTS_URL="${ARTIFACTS_URL:-https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID:-}}"
 BASE_DL_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
 BUILD_TIME_HUMAN="${BUILD_TIME:0:4}-${BUILD_TIME:4:2}-${BUILD_TIME:6:2} ${BUILD_TIME:9:2}:${BUILD_TIME:11:2}"
@@ -35,6 +52,8 @@ trap 'rm -f "$TMP_TSV" "$TMP_TAGS" 2>/dev/null || true' EXIT
 
 # 1. 生成 Release 正文：模板替换 + 下载表格
 sed \
+  -e "s|@IMMORTALWRT_VERSION@|${IMMORTALWRT_VERSION}|g" \
+  -e "s|@IMMORTALWRT_SOURCE@|${IMMORTALWRT_SOURCE}|g" \
   -e "s|@KERNEL_VERSION@|${KERNEL_VERSION}|g" \
   -e "s|@BUILD_TIME@|${BUILD_TIME_HUMAN}|g" \
   -e "s|@ARTIFACTS_URL@|${ARTIFACTS_URL}|g" \
